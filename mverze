@@ -1,30 +1,200 @@
 local Players = game:GetService("Players")
 local player = Players.LocalPlayer
 local RunService = game:GetService("RunService")
-local function simpleGhoularCollector()
-    while true do
-        wait(1)
-        local character = player.Character
-        if not character then continue end
-        local humanoid = character:FindFirstChild("Humanoid")
-        local hrp = character:FindFirstChild("HumanoidRootPart")
-        if not humanoid or not hrp then continue end
-        for _, obj in pairs(workspace:GetDescendants()) do
-            if obj:IsA("Part") or obj:IsA("MeshPart") then
-                if obj.Name:lower():find("ghoul") or obj.Name:lower():find("gular") or obj.Name:lower():find("coin") then
-                    local distance = (obj.Position - hrp.Position).Magnitude
-                    if distance < 20 then
-                        local touch = obj:FindFirstChildOfClass("TouchTransmitter")
-                        if touch then
-                            firetouchinterest(hrp, obj, 0)
-                            wait()
-                            firetouchinterest(hrp, obj, 1)
-                        end
-                        wait(0.2)
-                    end
+local UserInputService = game:GetService("UserInputService")
+
+local collectionEnabled = true
+local antiAfkEnabled = true
+local collectionSpeed = 0.1
+local antiAfkInterval = 300
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = game.CoreGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 250, 0, 200)
+mainFrame.Position = UDim2.new(0, 10, 0, 10)
+mainFrame.BackgroundColor3 = Color3.fromRGB(75, 0, 130)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = mainFrame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 30)
+title.Position = UDim2.new(0, 0, 0, 0)
+title.BackgroundColor3 = Color3.fromRGB(95, 0, 155)
+title.TextColor3 = Color3.fromRGB(255, 182, 193)
+title.Text = "Ghoular Collector"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.Parent = mainFrame
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -10, 0, 20)
+statusLabel.Position = UDim2.new(0, 5, 0, 35)
+statusLabel.BackgroundTransparency = 1
+statusLabel.TextColor3 = Color3.fromRGB(255, 182, 193)
+statusLabel.Text = "Status: Active"
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextSize = 12
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Parent = mainFrame
+
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(1, -10, 0, 20)
+speedLabel.Position = UDim2.new(0, 5, 0, 55)
+speedLabel.BackgroundTransparency = 1
+speedLabel.TextColor3 = Color3.fromRGB(255, 182, 193)
+speedLabel.Text = "Speed: " .. collectionSpeed .. "s"
+speedLabel.Font = Enum.Font.Gotham
+speedLabel.TextSize = 12
+speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+speedLabel.Parent = mainFrame
+
+local toggleButton = Instance.new("TextButton")
+toggleButton.Size = UDim2.new(1, -10, 0, 30)
+toggleButton.Position = UDim2.new(0, 5, 0, 80)
+toggleButton.BackgroundColor3 = Color3.fromRGB(148, 0, 211)
+toggleButton.TextColor3 = Color3.fromRGB(255, 182, 193)
+toggleButton.Text = "Disable Collector"
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.TextSize = 12
+toggleButton.Parent = mainFrame
+
+local antiAfkButton = Instance.new("TextButton")
+antiAfkButton.Size = UDim2.new(1, -10, 0, 30)
+antiAfkButton.Position = UDim2.new(0, 5, 0, 115)
+antiAfkButton.BackgroundColor3 = Color3.fromRGB(148, 0, 211)
+antiAfkButton.TextColor3 = Color3.fromRGB(255, 182, 193)
+antiAfkButton.Text = "Disable Anti-AFK"
+antiAfkButton.Font = Enum.Font.GothamBold
+antiAfkButton.TextSize = 12
+antiAfkButton.Parent = mainFrame
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(1, -10, 0, 25)
+closeButton.Position = UDim2.new(0, 5, 0, 150)
+closeButton.BackgroundColor3 = Color3.fromRGB(199, 21, 133)
+closeButton.TextColor3 = Color3.fromRGB(255, 182, 193)
+closeButton.Text = "Close GUI"
+closeButton.Font = Enum.Font.Gotham
+closeButton.TextSize = 12
+closeButton.Parent = mainFrame
+
+local function collectGhoulars()
+    if not collectionEnabled then return end
+    
+    local character = player.Character
+    if not character then return end
+    
+    local hrp = character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    
+    for _, obj in pairs(workspace:GetDescendants()) do
+        if not collectionEnabled then break end
+        
+        if (obj:IsA("Part") or obj:IsA("MeshPart")) and 
+           (obj.Name:lower():find("ghoul") or obj.Name:lower():find("gular")) then
+            
+            local touch = obj:FindFirstChildOfClass("TouchTransmitter")
+            if touch then
+                firetouchinterest(hrp, obj, 0)
+                wait()
+                firetouchinterest(hrp, obj, 1)
+                
+                if collectionSpeed > 0 then
+                    wait(collectionSpeed)
                 end
             end
         end
     end
 end
-simpleGhoularCollector()
+
+local lastAntiAfk = tick()
+local function antiAFK()
+    if not antiAfkEnabled then return end
+    
+    local currentTime = tick()
+    if currentTime - lastAntiAfk >= antiAfkInterval then
+        pcall(function()
+            mousemoverel(10, 10)
+            wait(0.1)
+            mousemoverel(-10, -10)
+        end)
+        lastAntiAfk = currentTime
+    end
+end
+
+toggleButton.MouseButton1Click:Connect(function()
+    collectionEnabled = not collectionEnabled
+    if collectionEnabled then
+        toggleButton.Text = "Disable Collector"
+        statusLabel.Text = "Status: Active"
+    else
+        toggleButton.Text = "Enable Collector"
+        statusLabel.Text = "Status: Disabled"
+    end
+end)
+
+antiAfkButton.MouseButton1Click:Connect(function()
+    antiAfkEnabled = not antiAfkEnabled
+    if antiAfkEnabled then
+        antiAfkButton.Text = "Disable Anti-AFK"
+    else
+        antiAfkButton.Text = "Enable Anti-AFK"
+    end
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+    screenGui.Enabled = not screenGui.Enabled
+    if screenGui.Enabled then
+        closeButton.Text = "Close GUI"
+    else
+        closeButton.Text = "Open GUI"
+    end
+end)
+
+local dragging = false
+local dragInput, dragStart, startPos
+
+mainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+        
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+mainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input == dragInput then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+coroutine.wrap(function()
+    while true do
+        antiAFK()
+        collectGhoulars()
+        wait(1)
+    end
+end)()
+
+player.CharacterAdded:Connect(function()
+    wait(3)
+end)
